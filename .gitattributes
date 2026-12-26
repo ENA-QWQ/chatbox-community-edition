@@ -10,3 +10,7 @@
 *.ttf   binary
 *.woff  binary
 *.woff2 binary
+# Native addon binaries contain arbitrary CRLF byte sequences; the blanket
+# text rule above would CRLF-strip them on diff/checkout (notably breaking
+# `git diff --quiet` idempotence checks in CI on Linux runners).
+*.node    binary
