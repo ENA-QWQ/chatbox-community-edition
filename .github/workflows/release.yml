@@ -46,8 +46,14 @@ jobs:
             exit 1
           fi
 
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # `pnpm run check` (not bare tsc): a clean checkout lacks the gitignored
+      # generated inputs (routeTree.gen.ts, mobile-work worker-source.ts), so
+      # the check script regenerates them before invoking tsc.
       - name: Type check
-        run: pnpm exec tsc --noEmit
+        run: pnpm run check
 
   build:
     name: Release build (${{ matrix.platform }})

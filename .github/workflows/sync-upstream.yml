@@ -19,6 +19,7 @@ jobs:
     outputs:
       updated: ${{ steps.sync.outputs.updated }}
       ce_tag: ${{ steps.tag.outputs.ce_tag }}
+      formal: ${{ steps.tag.outputs.formal }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -97,9 +98,12 @@ jobs:
               commit -m "chore(ce): regenerate lockfile after upstream merge"
           fi
 
+      # `pnpm run check` (not bare tsc): a clean checkout lacks the gitignored
+      # generated inputs (routeTree.gen.ts, mobile-work worker-source.ts), so
+      # the check script regenerates them before invoking tsc.
       - name: Type check
         if: steps.sync.outputs.updated == 'true'
-        run: pnpm exec tsc --noEmit
+        run: pnpm run check
 
       - name: Tag pre-release
         id: tag
@@ -110,6 +114,14 @@ jobs:
           git tag -f "$ce_tag"
           git push origin main "refs/tags/$ce_tag" --force
           echo "ce_tag=$ce_tag" >> "$GITHUB_OUTPUT"
+          # Promote to a formal release only when the merged upstream head is
+          # exactly an official release tag (e.g. v1.25.2), so CE formal
+          # releases track official releases instead of every daily merge.
+          formal=false
+          if [ "$upstream_version" != "unknown" ] && git tag --points-at upstream/main | grep -qx "v${upstream_version}"; then
+            formal=true
+          fi
+          echo "formal=$formal" >> "$GITHUB_OUTPUT"
 
   build:
     name: Pre-release build (${{ matrix.platform }})
@@ -186,7 +198,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.sync.outputs.ce_tag }}
-          prerelease: true
+          # Formal (non-prerelease) only when upstream head is an official release tag.
+          prerelease: ${{ needs.sync.outputs.formal != 'true' }}
           generate_release_notes: true
           files: |
             release/build/*.AppImage
