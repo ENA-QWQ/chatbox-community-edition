@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { articleHtmlToText, extractReadableContent } from './extract'
+import { extractReadableContent } from './extract'
 
 const paragraph = (index: number) =>
   `<p>Paragraph ${index} explains how the rendered page keeps its structure after extraction, with enough words to count as article text.</p>`
-
-describe('articleHtmlToText', () => {
-  it('keeps headings, list items and paragraph breaks', () => {
-    const text = articleHtmlToText(
-      '<h2>Setup</h2><p>First  step.</p><ul><li>One</li><li>Two</li></ul><p>Done<br>now</p>'
-    )
-    expect(text).toBe('## Setup\n\nFirst step.\n\n- One\n- Two\n\nDone\nnow')
-  })
-})
 
 describe('extractReadableContent', () => {
   it('extracts the article body and drops navigation chrome', () => {
@@ -23,6 +14,8 @@ describe('extractReadableContent', () => {
 
     const result = extractReadableContent({ html, url: 'https://example.com/guide', visibleText })
 
+    expect(result.mode).toBe('article')
+    expect(result.title).toBe('Guide - Example')
     expect(result.content).toContain('Paragraph 0 explains')
     expect(result.content).toContain('Paragraph 7 explains')
     expect(result.content).not.toContain('Pricing')

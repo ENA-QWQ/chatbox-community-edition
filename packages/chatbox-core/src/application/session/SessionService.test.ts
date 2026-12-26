@@ -605,6 +605,25 @@ describe('SessionService', () => {
     })
   })
 
+  test('preserves existing conversation dates and ordering when rebuilding the session list', async () => {
+    const harness = createHarness()
+    const older = createTestSession('older')
+    const newer = createTestSession('newer')
+    await harness.repository.seedSession(older)
+    await harness.repository.seedSession(newer)
+    harness.repository.records.set(older.id, { ...createTestRecord(older, 40_000), createdAt: 10_000 })
+    harness.repository.records.set(newer.id, { ...createTestRecord(newer, 30_000), createdAt: 20_000 })
+
+    await expect(harness.service.recoverSessionList()).resolves.toEqual({ recovered: 2, failed: 0 })
+
+    expect(harness.repository.records.get(older.id)).toMatchObject({ createdAt: 10_000, sortOrder: 40_000 })
+    expect(harness.repository.records.get(newer.id)).toMatchObject({ createdAt: 20_000, sortOrder: 30_000 })
+    expect(harness.published.at(-1)).toMatchObject({
+      type: 'session-list-reset',
+      visible: { items: [{ id: older.id }, { id: newer.id }] },
+    })
+  })
+
   test('preserves a metadata-only archive when rebuilding the session list', async () => {
     const harness = createHarness()
     const session = createTestSession('session-1')
@@ -958,5 +977,29 @@ describe('SessionService', () => {
 
     await expect(deletionResult).resolves.toEqual(expect.objectContaining({ message: 'bulk deletion failed' }))
     expect(Boolean(harness.repository.inspectSession(delayed.id))).toBe(false)
+  })
+
+  test('logs createSession persistence failures with the underlying cause chain before rethrowing', async () => {
+    const harness = createHarness()
+    const cause = new Error('ExecuteSet: prepareSQL step failed rc: 11 message: database disk image is malformed')
+    const writeError = Object.assign(new Error('Session row store operation failed: write-rows (created-session)'), {
+      cause,
+    })
+    vi.spyOn(harness.writes, 'create').mockRejectedValueOnce(writeError)
+
+    await expect(harness.service.createSession({ name: 'New Chat', type: 'chat' })).rejects.toBe(writeError)
+    expect(harness.log).toHaveBeenCalledWith(
+      'error',
+      'Failed to create session in repository',
+      expect.objectContaining({
+        sessionId: 'created-session',
+        error: expect.objectContaining({
+          message: 'Session row store operation failed: write-rows (created-session)',
+          cause: expect.objectContaining({
+            message: 'ExecuteSet: prepareSQL step failed rc: 11 message: database disk image is malformed',
+          }),
+        }),
+      })
+    )
   })
 })

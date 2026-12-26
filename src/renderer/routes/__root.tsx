@@ -11,6 +11,7 @@ import { Box, Grid } from '@mui/material'
 import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
 import { shouldNavigateToStartPage, shouldSkipOnboardingGuide, splitLaunchPath } from '@shared/dev-launch'
+import type { SessionHeaderRead } from '@chatbox/core/ports'
 // [Chatbox CE] remote content channels are disabled
 import { CE_DISABLE_REMOTE_CONTENT } from '@shared/ce-edition'
 import { type RemoteConfig, Theme } from '@shared/types'
@@ -44,6 +45,7 @@ import DbSchemaGuardDialog from '@/components/DbSchemaGuardDialog'
 import { BackupTaskOverlay } from '@/components/settings/BackupTaskOverlay'
 import SettingsModal from '@/modals/Settings'
 import { navigateToSettings } from '@/modals/settings-navigation'
+import { getRouter, getSettingsSearchParam, navigateToDynamicPath } from '@/navigation'
 import { prefetchModelRegistry } from '@/packages/model-registry'
 import { getOS } from '@/packages/navigator'
 import * as remote from '@/packages/remote'
@@ -53,12 +55,15 @@ import PictureDialog from '@/pages/PictureDialog'
 import RemoteDialogWindow from '@/pages/RemoteDialogWindow'
 import SearchDialog from '@/pages/SearchDialog'
 import platform from '@/platform'
-import { getSettingsSearchParam, navigateToDynamicPath, router } from '@/router'
 import Sidebar from '@/Sidebar'
 import * as atoms from '@/stores/atoms'
-import { getRendererDevLaunchOptions } from '@/utils/dev-launch'
+import { LAST_SESSION_ID_STORAGE_KEY } from '@/stores/atoms/sessionAtoms'
+import { getRendererDevLaunchOptions, isRendererCleanScreenshotMode } from '@/utils/dev-launch'
 
-const useSessionHeader = (sessionId: string | null) => rendererApplication.sessionHooks.useSessionHeader(sessionId)
+type SessionBackgroundImage = NonNullable<SessionHeaderRead['header']>['backgroundImage']
+
+const selectBackgroundImage = (header: SessionHeaderRead['header'] | null): SessionBackgroundImage | null =>
+  header?.backgroundImage ?? null
 
 function getSessionIdFromPathname(pathname: string): string | null {
   if (!pathname.startsWith('/session/')) return null
@@ -83,11 +88,14 @@ function useChatWallpaperUrl(): string | undefined {
   const isSessionPage = location.pathname.startsWith('/session/') && location.pathname.length > '/session/'.length
   const sessionId = getSessionIdFromPathname(location.pathname)
   const sessionLoadTarget = useSessionStartupLoadTarget(sessionId)
-  const { session } = useSessionHeader(sessionLoadTarget)
+  const backgroundImage = rendererApplication.sessionHooks.useSessionHeaderValue(
+    sessionLoadTarget,
+    selectBackgroundImage
+  )
   const effectiveKey =
-    session?.backgroundImage?.type === 'storage-key'
-      ? session?.backgroundImage?.storageKey
-      : session?.backgroundImage?.type === 'url'
+    backgroundImage?.type === 'storage-key'
+      ? backgroundImage.storageKey
+      : backgroundImage?.type === 'url'
         ? undefined
         : globalBackgroundImageKey
   const { data: blob } = useQuery({
@@ -103,7 +111,7 @@ function useChatWallpaperUrl(): string | undefined {
   const storedImageUrl = useMemo(() => (effectiveKey && blob ? blobToDataUrl(blob) : undefined), [effectiveKey, blob])
 
   if (!isRootPage && !isSessionPage) return undefined
-  return session?.backgroundImage?.type === 'url' ? session.backgroundImage.url || undefined : storedImageUrl
+  return backgroundImage?.type === 'url' ? backgroundImage.url || undefined : storedImageUrl
 }
 
 function BackgroundImageOverlay({ imageUrl }: { imageUrl: string }) {
@@ -249,7 +257,7 @@ function Root() {
 
       // Auto-navigate to guide for new users who need setup
       if (!isExceeded && !onboardingCompleted && needsSetup) {
-        router.navigate({ to: '/guide', replace: true })
+        getRouter().navigate({ to: '/guide', replace: true })
         return
       }
 
@@ -288,7 +296,7 @@ function Root() {
     const { startupPage } = settingsStore.getState()
     let sid = ''
     try {
-      sid = JSON.parse(localStorage.getItem('_currentSessionIdCachedAtom') || '""') as string
+      sid = JSON.parse(localStorage.getItem(LAST_SESSION_ID_STORAGE_KEY) || '""') as string
     } catch {
       sid = ''
     }
@@ -329,7 +337,9 @@ function Root() {
     let pageName: string | undefined
 
     // 桌面端 settings 以 modal 方式打开，pathname 不变，通过 search.settings 控制
-    if (settingsSearch) {
+    if (settingsSearch?.startsWith('/settings/about') || pathname.startsWith('/settings/about')) {
+      pageName = JK_PAGE_NAMES.ABOUT_PAGE
+    } else if (settingsSearch) {
       pageName = JK_PAGE_NAMES.SETTING_PAGE
     } else if (pathname === '/' || pathname.startsWith('/session/')) {
       pageName = JK_PAGE_NAMES.CHAT_PAGE
@@ -341,8 +351,6 @@ function Root() {
       pageName = JK_PAGE_NAMES.SETTING_PAGE
     } else if (pathname.startsWith('/guide')) {
       pageName = JK_PAGE_NAMES.HELP_PAGE
-    } else if (pathname === '/about') {
-      pageName = JK_PAGE_NAMES.ABOUT_PAGE
     }
 
     if (!pageName || !shouldTrackPageView) return
@@ -437,9 +445,14 @@ function Root() {
       {/* <OpenAttachLinkDialog /> */}
       {/* 图片预览 */}
       <PictureDialog />
-      {/* [Chatbox CE] remote marketing dialog / client notifications are disabled */}
-      {CE_DISABLE_REMOTE_CONTENT ? null : <RemoteDialogWindow />}
-      {CE_DISABLE_REMOTE_CONTENT ? null : <ClientNotificationWindow />}
+      {/* [Chatbox CE] remote marketing dialog / client notifications are disabled.
+          Remote and one-time client notifications also stay out of clean screenshot mode. */}
+      {!CE_DISABLE_REMOTE_CONTENT && !isRendererCleanScreenshotMode() && (
+        <>
+          <RemoteDialogWindow />
+          <ClientNotificationWindow />
+        </>
+      )}
       {/* IndexedDB schema 与当前版本不匹配时的升级/刷新引导 */}
       <DbSchemaGuardDialog />
       <BackupTaskOverlay />
@@ -460,7 +473,7 @@ function Root() {
 export const Route = createRootRoute({
   component: () => {
     useI18nEffect()
-    premiumActions.useAutoValidate() // 每次启动都执行 license 检查，防止用户在lemonsqueezy管理页面中取消了当前设备的激活
+    premiumActions.useLicenseAutoValidation()
     useSystemLanguageWhenInit()
     useShortcut()
     const theme = useAppTheme()

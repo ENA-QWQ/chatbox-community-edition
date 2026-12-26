@@ -1,8 +1,10 @@
+import { stripKbCitationLinks } from '../knowledge-base/citations'
 import type { Message, MessageToolCallPart } from '../types/session'
 import { getMessageText } from './message'
 import type { ExportableThread } from './row-chat-export'
 export {
   type ExportableThread,
+  type ExportThreadSelection,
   type SessionChatExport,
   openSessionChatExport,
   formatSessionAsJson,
@@ -131,7 +133,7 @@ export async function formatChatAsMarkdown(
             continue
           }
           if (part.type === 'text') {
-            textBuffer.push(part.text)
+            textBuffer.push(stripKbCitationLinks(part.text))
             continue
           }
           if (part.type === 'image') {
@@ -144,7 +146,7 @@ export async function formatChatAsMarkdown(
         }
         flushTextBuffer()
       } else {
-        content += '```\n' + getMessageText(msg).replaceAll(/```\w*/g, '') + '\n```\n\n'
+        content += '```\n' + stripKbCitationLinks(getMessageText(msg)).replaceAll(/```\w*/g, '') + '\n```\n\n'
       }
       if (attachments.length > 0) {
         content += 'Attachments:\n'
@@ -204,7 +206,7 @@ export async function formatChatAsTxt(
             continue
           }
           if (part.type === 'text') {
-            textBuffer.push(part.text)
+            textBuffer.push(stripKbCitationLinks(part.text))
             continue
           }
           if (part.type === 'image') {
@@ -217,7 +219,7 @@ export async function formatChatAsTxt(
         }
         flushTextBuffer()
       } else {
-        content += `${getMessageText(msg)}\n\n`
+        content += `${stripKbCitationLinks(getMessageText(msg))}\n\n`
       }
       content += '\n'
       if (attachments.length > 0) {

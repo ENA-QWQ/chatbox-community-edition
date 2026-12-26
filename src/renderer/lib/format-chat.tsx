@@ -1,8 +1,10 @@
+import { stripKbCitationLinks } from '@chatbox/core/knowledge-base/citations'
 import {
   collectToolCallSummaries,
   type ExportableThread,
-  type SessionChatExport,
+  type ExportThreadSelection,
   getAttachmentNames,
+  type SessionChatExport,
   stringifyDataForExport,
   type ToolCallSummary,
 } from '@chatbox/core/utils/chat-export'
@@ -63,7 +65,7 @@ async function renderMessageHtml(message: Message): Promise<string> {
           <BlockCodeCollapsedStateProvider defaultCollapsed={false}>
             {/* 导出页面没有 theme，代码块应该总是使用 dark 否则 color scheme 看不清 */}
             <Markdown hiddenCodeActions forceColorScheme="dark">
-              {part.text}
+              {stripKbCitationLinks(part.text)}
             </Markdown>
           </BlockCodeCollapsedStateProvider>
         </MantineProvider>
@@ -301,19 +303,18 @@ const interactiveHtmlController = `
 /** Each body is rendered once into the exported document, then released. */
 export async function formatChatAsInteractiveHtml(
   source: SessionChatExport,
-  includeArchived: boolean
+  selection: ExportThreadSelection
 ): Promise<string> {
   let messages = ''
   let forks = ''
   let threads = ''
-  for await (const thread of source.threads(includeArchived)) {
+  for await (const thread of source.threads(selection)) {
     let selectedIds = ''
     for await (const row of source.path(thread))
       selectedIds += (selectedIds ? ',' : '') + serializeHtmlJson(row.messageId)
     threads +=
       (threads ? ',' : '') + `{"name":${serializeHtmlJson(source.threadName(thread))},"messages":[${selectedIds}]}`
-    for await (const row of source.allRows(thread)) {
-      const message = await source.message(row.messageId)
+    for await (const { row, message } of source.messagesWithRows(source.allRows(thread))) {
       messages +=
         (messages ? ',' : '') +
         serializeHtmlJson({

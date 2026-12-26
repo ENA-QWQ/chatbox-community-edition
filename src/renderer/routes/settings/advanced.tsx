@@ -55,7 +55,7 @@ function ProxyRow() {
 
   return (
     <SettingRow
-      id="proxy"
+      settingId="proxy"
       label={t('Network Proxy')}
       description={t('Supports http, https and socks5. Leave empty to connect directly.')}
       controlLayout="block"

@@ -2,6 +2,7 @@ import { Button, Flex, Image, Indicator, ScrollArea, Stack, Text } from '@mantin
 import { AutomationAdjacentAttr, TestId } from '@shared/automation/testids'
 // [Chatbox CE] Chatbox AI provider entry removal
 import { CE_DISABLE_REMOTE_CONTENT } from '@shared/ce-edition'
+import { getVisibleSettingsProviders } from '@shared/provider-settings-presentation'
 import { ModelProviderEnum, type ProviderBaseInfo } from '@shared/types'
 import { IconChevronRight, IconPlus } from '@tabler/icons-react'
 import { Link, useRouterState } from '@tanstack/react-router'
@@ -13,7 +14,7 @@ import Divider from '@/components/common/Divider'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { useProviders } from '@/hooks/useProviders'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
-import { FEATURED_PROVIDER_IDS, ProviderIconImage } from './providerIcons'
+import { ProviderIconImage } from './providerIcons'
 
 interface ProviderListProps {
   providers: ProviderBaseInfo[]
@@ -37,26 +38,13 @@ export function ProviderList({ providers, onAddProvider }: ProviderListProps) {
 
   // Sort providers: ChatboxAI first, then activated/custom providers, then featured presets
   const sortedProviders = useMemo(() => {
+    const visible = getVisibleSettingsProviders(providers, activatedProviderIds)
     // [Chatbox CE] the Chatbox AI provider (login / license / gateway billing)
     // is never listed.
     if (CE_DISABLE_REMOTE_CONTENT) {
-      return providers.filter((p) => p.id !== ModelProviderEnum.ChatboxAI)
+      return visible.filter((p) => p.id !== ModelProviderEnum.ChatboxAI)
     }
-    const chatboxAI = providers.filter((p) => p.id === ModelProviderEnum.ChatboxAI)
-    const activated: ProviderBaseInfo[] = []
-    const featured: ProviderBaseInfo[] = []
-
-    for (const p of providers) {
-      if (p.id === ModelProviderEnum.ChatboxAI) continue
-
-      if (activatedProviderIds.has(p.id) || p.isCustom) {
-        activated.push(p)
-      } else if (FEATURED_PROVIDER_IDS.includes(p.id)) {
-        featured.push(p)
-      }
-    }
-
-    return [...chatboxAI, ...activated, ...featured]
+    return visible
   }, [providers, activatedProviderIds])
 
   return (

@@ -1,10 +1,10 @@
 import { SessionHeaderSchema } from '@shared/types'
 // [Chatbox CE] preset demo conversations are not seeded
 import { CE_DISABLE_REMOTE_CONTENT } from '@shared/ce-edition'
-import { sessionRepository } from '@/app/renderer-application'
+import { getMetaStorage, sessionRepository } from '@/app/renderer-application'
 import { defaultSessionsForCN, defaultSessionsForEN } from '@/packages/initial_data'
 import platform from '@/platform'
-import { getMetaStorage, getSessionMeta } from '@/stores/sessionHelpers'
+import { getSessionMeta } from '@/stores/sessionHelpers'
 import { createSessionMetaRecordsFromLegacyList } from '@/utils/session-utils'
 
 export async function initData() {

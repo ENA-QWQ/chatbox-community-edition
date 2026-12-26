@@ -4,13 +4,13 @@ import { startChatboxAPIOriginProbing } from '@shared/request/chatboxai_pool'
 // [Chatbox CE] master switches — see src/shared/ce-edition.ts
 import { CE_DISABLE_REMOTE_CONTENT, CE_DISABLE_TELEMETRY } from '@shared/ce-edition'
 import type { Settings } from '@shared/types'
-import { getDefaultStore } from 'jotai'
 import localforage from 'localforage'
 import i18n from '@/i18n'
 import { getLogger } from '@/lib/utils'
+import { getRouter, getRouteSessionId } from '@/navigation'
 import { sessionStartupRecovery } from '@/packages/session-startup-recovery'
+import { initMainProcessTokenUsage } from '@/packages/token-usage'
 import platform from '@/platform'
-import { router } from '@/router'
 import { initSessionPresentationBindings } from '@/session-bootstrap'
 import { initGoogleAnalyticsTracking } from '@/setup/ga_init'
 import { initJkTracking } from '@/setup/jk_analytics_init'
@@ -18,7 +18,6 @@ import { initPlausibleTracking } from '@/setup/plausible_init'
 import { initSentry } from '@/setup/sentry_init'
 import { initSessionAttachmentRagMaintenance } from '@/setup/session_attachment_rag_maintenance'
 import { type SessionMigrationTrickleHandle, startSessionMigrationTrickle } from '@/setup/session-migration-trickle'
-import { currentSessionIdAtom } from '@/stores/atoms/sessionAtoms'
 import { initLastUsedModelStore } from '@/stores/lastUsedModelStore'
 import * as migration from '@/stores/migration'
 import { getMigrationErrorContext } from '@/stores/migration-error'
@@ -29,6 +28,7 @@ import { isSessionGenerating } from '@/stores/sessionActivityStore'
 import { initSettingsStore } from '@/stores/settingsStore'
 import { initUpdateListeners } from '@/stores/updateStore'
 import { reportError } from '@/utils/sentry'
+import { applyAutomationSeedIfPresent } from './automation-seed'
 import type { RendererApplication } from './createRendererApplication'
 import { sessionRepository } from './renderer-application'
 
@@ -39,7 +39,7 @@ let stopStartupStorageCleanup: (() => void) | null = null
 
 /** Foreground row reads, commands and generation take priority over background migration. */
 function isSessionWorkInFlight(): boolean {
-  const currentSessionId = getDefaultStore().get(currentSessionIdAtom)
+  const currentSessionId = getRouteSessionId()
   return (
     sessionRepository.hasForegroundSessionWork() || (currentSessionId !== null && isSessionGenerating(currentSessionId))
   )
@@ -74,14 +74,17 @@ export async function initializeRenderer(): Promise<void> {
   // Migrate persisted consent before any settings-backed telemetry initializes.
   // [Chatbox CE] all four telemetry initializers are gated off; upstream tests
   // for the setup modules themselves remain untouched and green.
+  // initMainProcessTokenUsage only drains local IPC records into the on-device
+  // store, so it stays outside the telemetry gate.
   if (!CE_DISABLE_TELEMETRY) {
     await initSentry()
     void initGoogleAnalyticsTracking()
     void initPlausibleTracking((onResolved) => {
-      router.subscribe('onResolved', ({ hrefChanged }) => onResolved(hrefChanged))
+      getRouter().subscribe('onResolved', ({ hrefChanged }) => onResolved(hrefChanged))
     })
     void initJkTracking()
   }
+  initMainProcessTokenUsage()
 
   if (migrationError !== undefined) {
     const migrationErrorContext = getMigrationErrorContext(migrationError)
@@ -100,6 +103,7 @@ export async function initializeRenderer(): Promise<void> {
 
 /** Hydrates the application graph and registers post-migration host bindings before React renders. */
 export async function bootstrapRenderer(application: RendererApplication): Promise<Settings> {
+  await applyAutomationSeedIfPresent()
   const [, settings] = await Promise.all([
     application.bootstrap(),
     initSettingsStore(),

@@ -3,6 +3,7 @@ import { type SessionRowCommit, SessionRowConflictError } from '../ports/session
 import type { SessionRowWriter } from '../ports/session-row-transfer'
 import { deriveMessageFacts } from '../session/message-facts'
 import type { MessageRow, ThreadRow } from '../session/session-tree/types'
+import { invalidateResourceLibraryStatement } from './session-resource-library-sql'
 import {
   messageStatements,
   type SessionRowSqlDatabase,
@@ -10,7 +11,7 @@ import {
   threadStatement,
   validateMessageRow,
   validateThreadRow,
-} from './session-row-sql'
+} from './session-row-sql-encoding'
 import { sqlTextSlices } from './session-row-sql-text'
 import { textTokenCleanupStatement } from './session-text-token-sql'
 
@@ -104,7 +105,7 @@ export async function projectSelectedPaths(
   if (roots.length) throw new Error('Invalid selected row root')
   const path = `WITH RECURSIVE path(message_id,thread_id,expected_parent,depth) AS (
     SELECT t.root_message_id,t.thread_id,NULL,0 FROM ${threads} t WHERE t.mutation_id=? AND t.session_id=? AND t.root_message_id IS NOT NULL
-    UNION ALL SELECT m.active_child_id,p.thread_id,m.message_id,p.depth+1 FROM path p JOIN ${messages} m ON m.mutation_id=? AND m.session_id=? AND m.message_id=p.message_id WHERE m.active_child_id IS NOT NULL LIMIT ?
+    UNION ALL SELECT m.active_child_id,p.thread_id,m.message_id,p.depth+1 FROM path p CROSS JOIN ${messages} m ON m.mutation_id=? AND m.session_id=? AND m.message_id=p.message_id WHERE m.active_child_id IS NOT NULL LIMIT ?
   )`
   const pathArgs = [...args, ...args, messageCount + 1]
   const invalid = await database.query(
@@ -229,6 +230,7 @@ export async function createSqlRowWriter(
               params: [sessionId, commit.revision, mutation],
             },
             textTokenCleanupStatement(sessionId),
+            invalidateResourceLibraryStatement(sessionId),
             ...cleanup,
           ],
           { sessionId, mode: 'local-diff', expectedRevision }

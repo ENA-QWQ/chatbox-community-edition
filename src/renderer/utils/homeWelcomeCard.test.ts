@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { getHomeWelcomeCardMode } from './homeWelcomeCard'
 
 // [Chatbox CE] the Community Edition always suppresses the welcome card, so the
-// upstream mode matrix collapses to a single outcome.
+// upstream mode matrix (including its clean-screenshot cases) collapses to a
+// single outcome.
 describe('getHomeWelcomeCardMode (CE)', () => {
   it('returns "none" when providerCount > 0', () => {
     expect(
@@ -56,18 +57,6 @@ describe('getHomeWelcomeCardMode (CE)', () => {
         isLoggedIn: false,
         hasLicense: false,
         hasExpiredLicense: false,
-      })
-    ).toBe('none')
-  })
-
-  it('returns "none" during store review even when login card would otherwise show', () => {
-    expect(
-      getHomeWelcomeCardMode({
-        providerCount: 0,
-        isLoggedIn: false,
-        hasLicense: false,
-        hasExpiredLicense: false,
-        hideForStoreReview: true,
       })
     ).toBe('none')
   })

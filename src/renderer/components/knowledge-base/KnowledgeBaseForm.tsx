@@ -1,4 +1,4 @@
-import { Button, Group, Input, PasswordInput, Pill, Radio, Select, Stack, Text } from '@mantine/core'
+import { Button, type ComboboxData, Group, Input, PasswordInput, Pill, Radio, Select, Stack, Text } from '@mantine/core'
 import type { DocumentParserConfig, DocumentParserType } from '@shared/types/settings'
 // [Chatbox CE] Chatbox AI cloud parser / provider-mode options removed
 import { CE_DISABLE_REMOTE_CONTENT } from '@shared/ce-edition'
@@ -12,9 +12,10 @@ import platform from '@/platform'
 import { ScalableIcon } from '../common/ScalableIcon'
 
 interface ModelSelectorsProps {
-  embeddingModelList: Array<{ label: string; value: string }>
-  rerankModelList: Array<{ label: string; value: string }>
-  visionModelList: Array<{ label: string; value: string }>
+  /** Flat or grouped by provider. */
+  embeddingModelList: ComboboxData
+  rerankModelList: ComboboxData
+  visionModelList: ComboboxData
   embeddingModel?: string | null
   rerankModel?: string | null
   visionModel?: string | null
@@ -150,6 +151,7 @@ interface KnowledgeBaseFormActionsProps {
   onConfirm: () => void
   confirmText: string
   isConfirmDisabled?: boolean
+  isConfirmLoading?: boolean
   showDelete?: boolean
   onDelete?: () => void
 }
@@ -159,6 +161,7 @@ export const KnowledgeBaseFormActions: React.FC<KnowledgeBaseFormActionsProps> =
   onConfirm,
   confirmText,
   isConfirmDisabled = false,
+  isConfirmLoading = false,
   showDelete = false,
   onDelete,
 }) => {
@@ -171,10 +174,10 @@ export const KnowledgeBaseFormActions: React.FC<KnowledgeBaseFormActionsProps> =
           {t('Delete')}
         </Button>
         <Group>
-          <Button variant="default" onClick={onCancel}>
+          <Button variant="default" onClick={onCancel} disabled={isConfirmLoading}>
             {t('Cancel')}
           </Button>
-          <Button onClick={onConfirm} disabled={isConfirmDisabled}>
+          <Button onClick={onConfirm} disabled={isConfirmDisabled} loading={isConfirmLoading}>
             {confirmText}
           </Button>
         </Group>
@@ -184,10 +187,10 @@ export const KnowledgeBaseFormActions: React.FC<KnowledgeBaseFormActionsProps> =
 
   return (
     <Group justify="flex-end">
-      <Button variant="default" onClick={onCancel}>
+      <Button variant="default" onClick={onCancel} disabled={isConfirmLoading}>
         {t('Cancel')}
       </Button>
-      <Button onClick={onConfirm} disabled={isConfirmDisabled}>
+      <Button onClick={onConfirm} disabled={isConfirmDisabled} loading={isConfirmLoading}>
         {confirmText}
       </Button>
     </Group>

@@ -53,6 +53,7 @@ export function createDefaultSettings(): Settings {
     injectDefaultMetadata: true,
     autoPreviewArtifacts: false,
     autoCollapseCodeBlock: true,
+    enableImageGenerationGame: true,
     pasteLongTextAsAFile: true,
     autoGenerateTitle: true,
     autoCompaction: true,
@@ -63,6 +64,7 @@ export function createDefaultSettings(): Settings {
     betaUpdate: false,
     defaultEmbeddingModel: undefined,
     defaultRerankModel: undefined,
+    voiceInputCorrection: false,
     shortcuts: {
       quickToggle: 'Alt+`',
       inputBoxFocus: 'mod+i',

@@ -61,7 +61,7 @@ export function DocumentParserSettings() {
   return (
     <SettingsSection title={t('Parser')}>
       <SettingRow
-        id="parser-type"
+        settingId="parser-type"
         label={t('Parser Type')}
         description={
           currentParserType === 'local' && platform.type === 'mobile'
@@ -92,7 +92,7 @@ export function DocumentParserSettings() {
       />
       {currentParserType === 'mineru' && (
         <CheckedFieldRow
-          id="mineru-api-token"
+          settingId="mineru-api-token"
           label={t('MinerU API Token')}
           secret
           value={mineruToken}

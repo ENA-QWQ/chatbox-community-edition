@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { getChatboxAPIOrigin } from '@shared/request/chatbox-api-origin'
 import type { SkillInfo, SkillMetadata } from '@shared/types/skills'
 // [Chatbox CE] remote content master switch
 import { CE_DISABLE_REMOTE_CONTENT } from '../../shared/ce-edition'
@@ -96,13 +97,6 @@ function hashSkillContent(body: string, files: RemoteSkillFile[] = []): string {
     .createHash('sha256')
     .update(JSON.stringify({ body: body.trim(), files: normalized }))
     .digest('hex')
-}
-
-function getApiOrigin(): string {
-  if (process.env.USE_LOCAL_API) {
-    return 'http://localhost:8002'
-  }
-  return 'https://api.chatboxai.app'
 }
 
 function readManifest(): SnapshotManifest {
@@ -298,7 +292,7 @@ export async function syncBuiltinSkills(lang?: string): Promise<boolean> {
 
   ensureBuiltinSeeded()
 
-  const origin = getApiOrigin()
+  const origin = getChatboxAPIOrigin()
   const langQuery = lang ? `?lang=${encodeURIComponent(lang)}` : ''
   const manifestUrl = `${origin}/api/builtin_skills${langQuery}`
 
