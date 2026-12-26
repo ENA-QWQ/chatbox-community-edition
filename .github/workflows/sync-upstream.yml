@@ -35,11 +35,13 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 
+      # No pnpm cache here: on no-op runs the install step below is skipped,
+      # so the store directory never exists and setup-node's cache post-step
+      # fails path validation, turning an otherwise successful run red.
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
 
       - name: Detect and merge upstream
         id: sync
